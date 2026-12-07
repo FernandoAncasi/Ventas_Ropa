@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { categorias as apiCategorias, prendas } from '@/services/api'
 
@@ -19,8 +19,13 @@ const datos = reactive({
   precioVenta: '',
   imagen: ''
 })
+const archivo = ref(null)
 const error = ref('')
 const guardando = ref(false)
+
+onBeforeUnmount(() => {
+  if (datos.imagen.startsWith('blob:')) URL.revokeObjectURL(datos.imagen)
+})
 
 onMounted(async () => {
   categorias.value = await apiCategorias.listar()
@@ -34,7 +39,7 @@ onMounted(async () => {
         idCategoria: p.idCategoria,
         precioCompra: p.precioCompra,
         precioVenta: p.precioVenta,
-        imagen: p.imagen
+        imagen: p.imagen ?? ''
       })
     } catch (e) {
       error.value = e.message
@@ -42,18 +47,18 @@ onMounted(async () => {
   }
 })
 
-// «file upload» Imagen
+// «file upload» Imagen: se sube al backend junto con los datos al guardar
 function elegirImagen(evento) {
-  const archivo = evento.target.files[0]
-  if (!archivo) return
-  if (archivo.size > 2 * 1024 * 1024) {
+  const elegido = evento.target.files[0]
+  if (!elegido) return
+  if (elegido.size > 2 * 1024 * 1024) {
     error.value = 'La imagen no debe superar los 2 MB.'
     evento.target.value = ''
     return
   }
-  const lector = new FileReader()
-  lector.onload = () => (datos.imagen = lector.result)
-  lector.readAsDataURL(archivo)
+  if (datos.imagen.startsWith('blob:')) URL.revokeObjectURL(datos.imagen)
+  archivo.value = elegido
+  datos.imagen = URL.createObjectURL(elegido)
 }
 
 async function guardar() {
@@ -70,11 +75,11 @@ async function guardar() {
   }
   try {
     if (esEdicion.value) {
-      await prendas.actualizar(id.value, payload)
+      await prendas.actualizar(id.value, payload, archivo.value)
       router.push({ name: 'lista-prendas' })
     } else {
       // Postcondición CU03: la prenda queda lista para agregar variantes
-      const nueva = await prendas.crear(payload)
+      const nueva = await prendas.crear(payload, archivo.value)
       router.push({ name: 'variantes', params: { id: nueva.idPrenda }, query: { nueva: 1 } })
     }
   } catch (e) {
@@ -142,7 +147,7 @@ async function guardar() {
           <img v-if="datos.imagen" :src="datos.imagen" alt="Vista previa" />
           <span v-else class="muted pequeno">Sin imagen</span>
         </div>
-        <input id="imagen" type="file" accept="image/*" @change="elegirImagen" />
+        <input id="imagen" type="file" accept="image/jpeg,image/png,image/webp,image/gif" @change="elegirImagen" />
         <span class="ayuda">JPG o PNG, máximo 2 MB.</span>
       </div>
     </div>

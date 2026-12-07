@@ -2,7 +2,6 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { stock, ubicaciones, ventas } from '@/services/api'
-import { sesion } from '@/stores/auth'
 import { moneda } from '@/utils/formato'
 
 // CU14 – Registrar venta. «process class» RegistrarVenta / página RegistrarVenta.
@@ -85,7 +84,6 @@ async function confirmar() {
   try {
     const venta = await ventas.registrar({
       idUbicacion: idUbicacion.value,
-      idUsuario: sesion.usuario?.idUsuario,
       items: items.value.map(({ idVariante, cantidad }) => ({ idVariante, cantidad }))
     })
     router.push({ name: 'comprobante', params: { id: venta.idVenta }, query: { nueva: 1 } })
